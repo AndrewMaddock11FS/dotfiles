@@ -16,11 +16,11 @@ zstyle ':z4h:bindkey' keyboard  'mac'
 # Start tmux if not already in tmux.
 
 # Mark up shell's output with semantic information.
-if [[ -z "${INTELLIJ_TERMINAL}" ]]; then
-  zstyle ':z4h:' start-tmux command tmux -u new -A -D -t z4h
-else
-  # Disable tmux in IntelliJ IDEA
+if [[ "${TERMINAL_EMULATOR}" == "JetBrains-JediTerm" ]]; then
+  # Disable tmux in JetBrains IDEs
   zstyle ':z4h:' start-tmux no
+else
+  zstyle ':z4h:' start-tmux command tmux -u new -A -D -t z4h
 fi
 
 # Whether to move prompt to the bottom when zsh starts and on Ctrl+L.
@@ -73,7 +73,7 @@ z4h init || return
 path=(~/bin $path)
 
 # Add JetBrains Toolbox to path
-path+=(~/Library/Application Support/JetBrains/Toolbox/scripts)
+path+=(~/Library/Application\ Support/JetBrains/Toolbox/scripts)
 
 if [[ -x /opt/homebrew/bin/micro ]]; then
   export VISUAL=/opt/homebrew/bin/micro
@@ -96,8 +96,12 @@ z4h source <(kubectl completion zsh)
 # Source Kubeswitch
 z4h source <(switch completion zsh)
 
+# Source Kafkactl
+z4h source <(kafkactl completion zsh)
+
 # Export environment variables.
 export GPG_TTY=$TTY
+export SSH_AUTH_SOCK=~/.bitwarden-ssh-agent.sock
 
 # Source additional local files if they exist.
 z4h source ~/.env.zsh
@@ -134,6 +138,17 @@ autoload -Uz zmv
 function md() { [[ $# == 1 ]] && mkdir -p -- "$1" && cd -- "$1" }
 compdef _directories md
 
+# Download Loom video
+function loom_dl() {(
+    set -eo pipefail
+    local LOOM_ID LOOM_SHARE_URL
+    : "${LOOM_SHARE_URL:=${1:?usage: loom_dl <loom-share-url>}}"
+    LOOM_ID=$(echo "$LOOM_SHARE_URL" | sed -En 's|^https://www\.loom\.com/share/([a-f0-9]+).*$|\1|p')
+    [ -z "$LOOM_ID" ] && exit 1
+    echo "Downloading Loom Video ${LOOM_ID}"
+    https -d $(https POST "https://www.loom.com/api/campaigns/sessions/${LOOM_ID}/transcoded-url" | jq -r .url)
+)}
+
 # Define named directories: ~w <=> Windows home directory on WSL.
 [[ -z $z4h_win_home ]] || hash -d w=$z4h_win_home
 
@@ -146,3 +161,5 @@ eval $(/opt/homebrew/bin/brew shellenv)
 
 export SDKMAN_DIR=$(brew --prefix sdkman-cli)/libexec
 [[ -s "${SDKMAN_DIR}/bin/sdkman-init.sh" ]] && source "${SDKMAN_DIR}/bin/sdkman-init.sh"
+
+(( $+commands[aqua] )) && export PATH="$(aqua root-dir)/bin:$PATH"
